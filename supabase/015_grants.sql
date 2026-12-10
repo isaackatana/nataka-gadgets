@@ -13,5 +13,6 @@ begin
     if to_regclass('public.' || t) is null then raise notice 'Table % does not exist yet, skipped', t;
     else execute format('grant select, insert, update, delete on public.%I to authenticated', t); end if;
   end loop;
+  if to_regclass('public.repair_seq') is not null then execute 'grant usage, select on sequence public.repair_seq to authenticated'; end if;   -- staff booking a repair needs the job-code counter
   if to_regclass('public.quotes') is not null then execute 'grant insert on public.quotes to anon'; end if;   -- visitors can send quotes, never read them
 end $$;

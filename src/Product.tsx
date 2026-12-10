@@ -1,37 +1,44 @@
 import { useEffect, useState } from 'react'
 import { supabase, WA } from './supabase'
 import { url } from './Gallery'
-import { kes, type Product } from './shopData'
+import { kes, catPath, productPath, SERVICE_FOR, type Product } from './shopData'
+import data from './services.json'
+import SiteFooter from './Footer'
 import { wa } from './Shop'
 import Notice from './Notice'
 import Callback from './Callback'
 
 const NAME = 'Nataka Gadgets - Tech Care'
 
-export default function ProductPage({ id }: { id: string }) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+// addr is the readable address (samsung-a14-screen) or the old long id address, which still works and moves to the readable one.
+export default function ProductPage({ addr }: { addr: string }) {
   const [p, setP] = useState<Product | null | undefined>(undefined) // undefined = loading, null = not found
   const [imgs, setImgs] = useState<string[]>([]); const [sel, setSel] = useState(0); const [more, setMore] = useState<Product[]>([])
   useEffect(() => {
     let live = true
     ;(async () => {
-      const { data } = await supabase.from('products').select('*').eq('id', id).maybeSingle()
+      const { data } = await supabase.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
       const prod = (data as Product | null) ?? null
       if (!live) return
       setP(prod); setSel(0); if (!prod) return
-      const im = await supabase.from('product_images').select('path').eq('product_id', id).order('position').order('created_at')
+      if (prod.slug && addr !== prod.slug) history.replaceState(null, '', `/shop/${prod.slug}`)
+      const im = await supabase.from('product_images').select('path').eq('product_id', prod.id).order('position').order('created_at')
       const rest = ((im.data ?? []) as { path: string }[]).map(r => r.path).filter(x => x !== prod.image_path)
-      const rel = await supabase.from('products').select('*').eq('active', true).eq('category', prod.category).neq('id', id).limit(4)
+      const rel = await supabase.from('products').select('*').eq('active', true).eq('category', prod.category).neq('id', prod.id).limit(4)
       if (live) { setImgs([...(prod.image_path ? [prod.image_path] : []), ...rest]); setMore((rel.data as Product[]) ?? []) }
     })()
     return () => { live = false }
-  }, [id])
+  }, [addr])
   // Page title, description and Google product data (removed again when leaving the page).
   useEffect(() => {
     if (p === undefined) return
-    document.title = p ? `${p.name} | ${NAME}` : 'Product not found'
-    if (!p) return
+    document.title = p ? `${p.name} | Nataka Gadgets` : 'Product not found'
+    if (!p) { const nr = document.createElement('meta'); nr.name = 'robots'; nr.content = 'noindex'; document.head.appendChild(nr); return () => nr.remove() } // removed or hidden product: keep it out of Google
     const meta = document.querySelector('meta[name="description"]'); const old = meta?.getAttribute('content') ?? null
     meta?.setAttribute('content', `${p.name}, ${kes(p.price_kes)}. ${p.description || 'Repair part or tool.'}`.slice(0, 200))
+    if (Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some(s => (s as HTMLScriptElement).text.includes('"@type":"Product"'))) return () => { if (old !== null) meta?.setAttribute('content', old) } // the pre-built page already has Google product data
     const ld = document.createElement('script'); ld.type = 'application/ld+json'
     ld.text = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description || p.name, category: p.category, ...(imgs[0] && { image: url(imgs[0]) }), offers: { '@type': 'Offer', priceCurrency: 'KES', price: p.price_kes, availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } }).replace(/</g, '\\u003c')
     document.head.appendChild(ld)
@@ -44,9 +51,10 @@ export default function ProductPage({ id }: { id: string }) {
   if (p === null) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><h1 className="text-3xl font-black">We could not find that product</h1><p className="mt-3">It may have been removed. <a className="underline" href="/shop">See all repair parts and tools</a> or message us on WhatsApp to ask.</p></main><Callback /></>
   const fitCheck = !['Tools and kits', 'Accessories'].includes(p.category) // parts must match the exact device model
   const ask = `https://wa.me/${WA}?text=${encodeURIComponent(fitCheck ? `Hi Nataka, will this fit my device? ${p.name} (${kes(p.price_kes)}). My device and model is: ` : `Hi Nataka, I have a question about: ${p.name}. `)}`
+  const svc = data.services.find(s => s.slug === SERVICE_FOR[p.category])
   const share = `https://wa.me/?text=${encodeURIComponent(`${p.name} - ${kes(p.price_kes)} at ${NAME}: ${location.href}`)}`
   return <>{head}<main className="mx-auto max-w-6xl px-5 py-8">
-    <nav aria-label="Breadcrumb" className="text-sm"><a className="underline" href="/shop">Repair parts and tools</a> / <a className="underline" href={`/shop?cat=${encodeURIComponent(p.category)}`}>{p.category}</a></nav>
+    <nav aria-label="Breadcrumb" className="text-sm"><a className="underline" href="/shop">Repair parts and tools</a> / <a className="underline" href={catPath(p.category)}>{p.category}</a></nav>
     <div className="mt-5 grid gap-8 md:grid-cols-2">
       <div>
         {imgs.length > 0 ? <img src={url(imgs[Math.min(sel, imgs.length - 1)])} alt={p.name} className="aspect-square w-full bg-white object-contain" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-ink/50">No photo yet</div>}
@@ -63,11 +71,12 @@ export default function ProductPage({ id }: { id: string }) {
           <a href={wa(p)} className="bg-mag px-6 py-3 font-bold text-white">{p.in_stock ? 'Order on WhatsApp' : 'Ask when it is back'}</a>
           <a href={ask} className="border-2 border-ink bg-yel px-6 py-3 font-bold">{fitCheck ? 'Check it fits my device' : 'Ask a question'}</a>
           <a href={share} className="border-2 border-ink px-6 py-3 font-bold">Share on WhatsApp</a></div>
+        {svc && <p className="mt-3 text-sm">Want us to fit it for you? See our <a className="underline" href={`/services/${svc.slug}`}>{svc.title.toLowerCase()}</a> service.</p>}
         <p className="mt-4 text-sm text-ink/70">Not sure it suits your device? Message us the model before you order. We confirm the fit and arrange collection.</p>
       </div></div>
     {more.length > 0 && <section className="mt-14"><h2 className="text-2xl font-black">More in {p.category}</h2>
-      <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">{more.map(m => <li key={m.id} className="bg-white"><a href={`/shop/${m.id}`} className="block">
+      <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">{more.map(m => <li key={m.id} className="bg-white"><a href={productPath(m)} className="block">
         {m.image_path ? <img src={url(m.image_path)} alt="" loading="lazy" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-sm text-ink/50">No photo</div>}
         <div className="p-3"><b>{m.name}</b><p className="font-black">{kes(m.price_kes)}</p></div></a></li>)}</ul></section>}
-  </main><Callback /></>
+  </main><Callback /><SiteFooter /></>
 }

@@ -1,7 +1,7 @@
 # Launch guide: Nataka Gadgets - Tech Care
 
 ## 1. Supabase (about 10 minutes)
-1. Create a project. Easiest: in the SQL editor paste and run the single file `supabase/setup_all.sql` (everything below in one go, safe to run again), then skip to step 2. Or run these files one by one, in order: `supabase/schema.sql`, `002_repairs.sql`, `003_prices.sql`, `004_gallery.sql`, `005_reviews.sql`, `006_summary.sql`, `007_settings.sql`, `008_notice.sql`, `009_terms.sql`, `010_shop.sql`, `012_product_images.sql` (product photos and details pages), `013_stock_quantity.sql` (stock counts and the Low stock list), `014_compatible.sql` ("Compatible with" models). Finally run `015_grants.sql` (table permissions; without it you get 403 errors). Optional: `011_seed_products.sql` adds about 30 starter repair tools and parts, hidden until you check the prices (see the note at the top of that file).
+1. Create a project. Easiest: in the SQL editor paste and run the single file `supabase/setup_all.sql` (everything below in one go, safe to run again), then skip to step 2. Or run these files one by one, in order: `supabase/schema.sql`, `002_repairs.sql`, `003_prices.sql`, `004_gallery.sql`, `005_reviews.sql`, `006_summary.sql`, `007_settings.sql`, `008_notice.sql`, `009_terms.sql`, `010_shop.sql`, `012_product_images.sql` (product photos and details pages), `013_stock_quantity.sql` (stock counts and the Low stock list), `014_compatible.sql` ("Compatible with" models), `016_product_slugs.sql` (readable product web addresses). Finally run `015_grants.sql` (table permissions; without it you get 403 errors). Optional: `011_seed_products.sql` adds about 30 starter repair tools and parts, hidden until you check the prices (see the note at the top of that file).
 2. Authentication > Providers > Email: turn OFF "Allow new users to sign up". Only you and your staff should have accounts.
 3. Authentication > Users > Add user: create each staff member with a strong password.
 4. Authentication > Rate limits: keep the defaults.
@@ -9,7 +9,7 @@
 
 ## 2. Vercel
 1. Push the project to GitHub (the included `.gitignore` keeps `node_modules` and `.env` out; never upload those), import it in Vercel (framework: Vite).
-2. Add environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_WHATSAPP` (format 2547XXXXXXXX), `VITE_SITE_URL` (your live address, no trailing slash) and `VITE_AREA` (your town, so pages can rank for searches like "screen repair <town>").
+2. Add environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_WHATSAPP` (format 2547XXXXXXXX), `VITE_SITE_URL` (your live address, no trailing slash) `VITE_GOOGLE_VERIFY` and `VITE_SOCIAL` (both optional, see SEO_GUIDE.md) and `VITE_AREA` (your town, so pages can rank for searches like "screen repair <town>").
 3. Deploy, then add your domain under Settings > Domains.
 
 ## 3. Test every feature on the live site
@@ -52,7 +52,7 @@ You get an email with the customer's name, phone, request and a WhatsApp link th
 4. Test: send a quote from the site. The email should arrive within seconds. If not, check Edge Functions > notify-quote > Logs.
 
 ## 6. Get found on Google
-1. Set `VITE_SITE_URL` and `VITE_AREA` in Vercel, then redeploy. This creates `sitemap.xml` and a page for every service at `/services/...`.
+1. Set `VITE_AREA` (your town) in Vercel, then redeploy. The sitemap, a page for every service, shop category and product are created automatically (`VITE_SITE_URL` is optional on Vercel; set it only if you use your own domain). See `SEO_GUIDE.md` for the full list.
 2. Google Search Console (search.google.com/search-console): add your site, then submit `sitemap.xml`.
 3. Create a free Google Business Profile for the shop and put your site address in it. This matters most for "near me" searches.
 4. Test: open `/services/laptop-repair` directly. It should show the Laptop repair page, and "Get a quote" from it should pre-select that service.

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { url } from './Gallery'
 import { shrink } from './GalleryAdmin'
-import { CATS, type Product, type ProductImage } from './shopData'
+import { CATS, productPath, type Product, type ProductImage } from './shopData'
 import { downloadCsv } from './Backup'
 
 // Uploads photos to the gallery bucket (folder shop/) and records them. The first photo becomes the main one if there is none yet.
@@ -17,13 +17,13 @@ async function uploadPhotos(productId: string, files: File[], hasMain: boolean, 
 }
 
 function Editor({ p, onChange }: { p: Product; onChange: () => void }) {
-  const [imgs, setImgs] = useState<ProductImage[]>([]); const [d, setD] = useState({ name: p.name, category: p.category, description: p.description, compatible: p.compatible ?? '' })
+  const [imgs, setImgs] = useState<ProductImage[]>([]); const [d, setD] = useState({ name: p.name, category: p.category, description: p.description, compatible: p.compatible ?? '', slug: p.slug ?? '' })
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
   const loadImgs = async () => { const { data } = await supabase.from('product_images').select('*').eq('product_id', p.id).order('position').order('created_at'); setImgs((data as ProductImage[]) ?? []) }
   useEffect(() => { loadImgs() }, [p.id])
   async function saveDetails(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg('')
-    const { error } = await supabase.from('products').update({ name: d.name.trim(), category: d.category, description: d.description.trim(), compatible: d.compatible.trim() }).eq('id', p.id)
+    const { error } = await supabase.from('products').update({ name: d.name.trim(), category: d.category, description: d.description.trim(), compatible: d.compatible.trim(), ...(d.slug.trim() && d.slug.trim() !== p.slug ? { slug: d.slug.trim() } : {}) }).eq('id', p.id)
     setMsg(error ? 'Could not save: ' + error.message : 'Saved.'); setBusy(false); if (!error) onChange()
   }
   async function addPhotos(list: FileList | null) {
@@ -56,8 +56,9 @@ function Editor({ p, onChange }: { p: Product; onChange: () => void }) {
       <select aria-label="Category" className={f} value={d.category} onChange={e => setD({ ...d, category: e.target.value })}>{[...new Set([...CATS, d.category])].map(c => <option key={c}>{c}</option>)}</select>
       <textarea aria-label="Description" rows={4} maxLength={600} placeholder="Describe the product: what it fits, quality, what is included" className={f + ' sm:col-span-3'} value={d.description} onChange={e => setD({ ...d, description: e.target.value })} />
       <input aria-label="Compatible with" maxLength={300} placeholder="Compatible with, e.g. Samsung A14, A14 5G (customers can search these)" className={f + ' sm:col-span-3'} value={d.compatible} onChange={e => setD({ ...d, compatible: e.target.value })} />
+      {p.slug !== undefined && <label className="text-sm font-semibold sm:col-span-3">Page address: {location.origin}/shop/<input aria-label="Page address" maxLength={80} className={f + ' mt-1 font-normal'} value={d.slug} onChange={e => setD({ ...d, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-') })} /><span className="block font-normal text-ink/70">Lowercase letters, numbers and dashes. Changing it breaks links you already shared, so leave it unless you must.</span></label>}
       <button disabled={busy} className="bg-ink px-4 py-2 font-bold text-white disabled:opacity-60">Save details</button>
-      <a className="self-center underline" href={`/shop/${p.id}`} target="_blank" rel="noreferrer">View on the site</a>
+      <a className="self-center underline" href={productPath(p)} target="_blank" rel="noreferrer">View on the site</a>
     </form>
     {msg && <p role="status" className="mt-2 font-semibold">{msg}</p>}
   </div>

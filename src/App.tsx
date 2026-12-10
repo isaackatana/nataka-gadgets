@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { supabase, WA } from './supabase'
-import Admin from './Admin'
+const Admin = lazy(() => import('./Admin')) // staff code is only downloaded when the staff area is opened, keeping the public site fast
 import Track from './Track'
 import Prices from './Prices'
 import Gallery from './Gallery'
@@ -11,6 +11,7 @@ import Callback from './Callback'
 import { Shop, ShopPage } from './Shop'
 import ProductPage from './Product'
 import Status from './Status'
+import SiteFooter from './Footer'
 import ServicePage, { slugOf } from './ServicePage'
 import data from './services.json'
 
@@ -53,11 +54,14 @@ function Routes() {
   useEffect(() => { const h = () => setHash(location.hash); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h) }, [])
   const m = location.pathname.match(/^\/services\/([^/]+)/)
   if (m) return <ServicePage slug={m[1]} />
-  const pm = location.pathname.match(/^\/shop\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i)
-  if (pm) return <ProductPage id={pm[1]} />
+  const cm = location.pathname.match(/^\/shop\/category\/([a-z0-9-]+)\/?$/)
+  if (cm) return <ShopPage catSlug={cm[1]} />
+  const pm = location.pathname.match(/^\/shop\/([a-z0-9-]+)\/?$/i) // a product: its readable address, or its old id address
+  if (pm) return <ProductPage addr={pm[1].toLowerCase()} />
   if (/^\/shop\/?$/.test(location.pathname)) return <ShopPage />
   if (hash === '#/status') return <Status />
-  if (hash === '#/admin') return <Admin />
+  if (location.pathname.replace(/\/+$/, '') !== '' && location.pathname !== '/index.html' && hash !== '#/admin') return <NotFound />
+  if (hash === '#/admin') return <Suspense fallback={<p className="p-6">Loading...</p>}><Admin /></Suspense>
   return <>
     <Notice />
     <header className="sticky top-0 z-10 border-b-2 border-ink bg-sheet/95 backdrop-blur">
@@ -95,7 +99,7 @@ function Routes() {
         <QuoteForm /></div></section>
     </main>
     <Callback />
-    <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-5 py-8 text-sm"><span>&copy; {new Date().getFullYear()} Nataka Gadgets - Tech Care</span><a href="#/admin" className="underline">Staff login</a></footer>
+    <SiteFooter />
   </>
 }
 
@@ -115,4 +119,12 @@ export default function App() {
   useEffect(() => { const h = () => setAdmin(location.hash === '#/admin'); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h) }, [])
   const onProduct = /^\/shop\/./.test(location.pathname) // product pages have their own order button
   return <><Routes />{!admin && !onProduct && <WhatsAppFloat />}</>
+}
+
+// Any address that is not a real page: tell visitors and keep Google from indexing it.
+function NotFound() {
+  useEffect(() => { document.title = 'Page not found | Nataka Gadgets'; const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); return () => m.remove() }, [])
+  return <><Notice /><header className="border-b-2 border-ink bg-sheet"><nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3"><a href="/" className="text-lg font-black">Nataka <span className="text-cyan">Gadgets</span> <span className="whitespace-nowrap text-mag">Tech Care</span></a></nav></header>
+    <main className="mx-auto max-w-4xl px-5 py-14"><h1 className="text-3xl font-black">We could not find that page</h1><p className="mt-3">It may have moved. Try one of these:</p>
+      <ul className="mt-4 flex flex-wrap gap-2"><li><a className="block border-2 border-ink px-4 py-2 font-semibold" href="/">Home</a></li><li><a className="block border-2 border-ink px-4 py-2 font-semibold" href="/shop">Repair parts and tools</a></li><li><a className="block border-2 border-ink px-4 py-2 font-semibold" href="/#quote">Get a quote</a></li></ul></main><SiteFooter /></>
 }
