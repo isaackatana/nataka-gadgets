@@ -3,6 +3,7 @@ import { supabase, WA } from './supabase'
 import { url } from './Gallery'
 import { kes, slug, catPath, productPath, type Product } from './shopData'
 import SiteFooter from './Footer'
+import { track } from './track'
 import Notice from './Notice'
 import Callback from './Callback'
 
@@ -14,6 +15,11 @@ export function Shop({ limit, catSlug }: { limit?: number; catSlug?: string }) {
   useEffect(() => { // a category address with no products must not be indexed
     if (rows && catSlug && !rows.some(r => slug(r.category) === catSlug)) { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); return () => m.remove() }
   }, [rows, catSlug])
+  useEffect(() => { // a search that matches nothing in the whole catalogue tells staff what customers want
+    const t = q.trim(); if (!rows || t.length < 3) return
+    const id = setTimeout(() => { if (!rows.some(r => (r.name + ' ' + r.description + ' ' + (r.compatible ?? '')).toLowerCase().includes(t.toLowerCase()))) track('search_miss', { term: t }) }, 1200)
+    return () => clearTimeout(id)
+  }, [q, rows])
   if (rows === null) return null
   if (rows.length === 0) return limit ? null : <p className="mx-auto max-w-6xl px-5 py-10">Our repair parts and tools list is coming soon. Message us on WhatsApp to ask for what you need.</p>
   const cats = [...new Set(rows.map(r => r.category))]
@@ -33,8 +39,8 @@ export function Shop({ limit, catSlug }: { limit?: number; catSlug?: string }) {
       <div className="flex flex-1 flex-col p-3"><h3 className="font-bold"><a href={productPath(p)} className="hover:underline">{p.name}</a></h3><p className="text-sm text-ink/70">{p.category}</p>
         {p.description && <p className="mt-1 line-clamp-2 text-sm">{p.description}</p>}
         <p className="mt-2 text-lg font-black">{kes(p.price_kes)}</p>
-        <div className="mt-auto pt-3">{p.in_stock ? <a href={wa(p)} className="block bg-mag px-3 py-2 text-center font-bold text-white">Order on WhatsApp</a>
-          : <><p className="font-bold text-mag">Out of stock</p><a href={wa(p)} className="underline">Ask when it is back</a></>}</div></div></li>)}</ul>
+        <div className="mt-auto pt-3">{p.in_stock ? <a href={wa(p)} onClick={() => track('order', { product_id: p.id })} className="block bg-mag px-3 py-2 text-center font-bold text-white">Order on WhatsApp</a>
+          : <><p className="font-bold text-mag">Out of stock</p><a href={wa(p)} onClick={() => track('ask', { product_id: p.id })} className="underline">Ask when it is back</a></>}</div></div></li>)}</ul>
     {!limit && list.length === 0 && <p className="mt-6">Nothing matches that. <a className="underline" href={`https://wa.me/${WA}?text=${encodeURIComponent('Hi Nataka, do you have this part: ' + q)}`}>Message us on WhatsApp</a> and we will find it for you.</p>}
     {limit && rows.length > limit && <p className="mt-6"><a href="/shop" className="inline-block border-2 border-ink px-5 py-3 font-bold">See all products</a></p>}
     {limit && cats.includes('Tools and kits') && <a href={catPath('Tools and kits')} className="mt-8 flex flex-wrap items-center justify-between gap-3 border-2 border-ink bg-yel p-5"><span><b className="text-lg">Repairing devices yourself?</b> Browse our repair tools and kits.</span><span className="font-bold underline">Shop tools and kits</span></a>}

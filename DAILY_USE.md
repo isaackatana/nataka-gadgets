@@ -25,6 +25,7 @@ Log in at your site address followed by `/#/admin`. Everything below happens in 
 4. Add new stock with the form at the top.
 
 ## Once a week
+- **Insights**: see which products people view and tap to order, and which searches found nothing. Stock the things that repeat under "Searches that found nothing". Counts are anonymous and your own visits are not counted.
 - **Reviews**: approve genuine reviews so they show on the site.
 - **Gallery**: add one or two photos of recent work or products.
 - **Price guide**: keep your "from KSh" prices current.

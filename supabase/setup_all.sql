@@ -1,6 +1,6 @@
 -- Nataka Gadgets - Tech Care: complete database setup in ONE file.
 -- Paste all of it into the Supabase SQL editor and press Run. Safe to run again: it only adds what is missing.
--- Includes every table, rule, the photo storage, readable product addresses, and the permissions (grants). Does not add starter products.
+-- Includes every table, rule, the photo storage, and the permissions (grants). Does not add starter products.
 
 -- ===== schema.sql =====
 create table if not exists public.quotes (
@@ -239,6 +239,34 @@ create trigger products_slug before insert or update of slug on public.products 
 update public.products set slug = '' where slug is null or btrim(slug) = '';
 create unique index if not exists products_slug_key on public.products (slug);
 
+-- ===== 017_insights.sql =====
+-- Simple, anonymous shop insights for the staff "Insights" tab: which products people look at, which order buttons they tap,
+-- and what they search for that you do not stock. No names, phone numbers, IP addresses or cookies are stored. Run once.
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  kind text not null check (kind in ('view', 'order', 'ask', 'search_miss')),
+  product_id uuid references public.products(id) on delete cascade,
+  term text check (term is null or char_length(term) between 2 and 60),
+  check ((kind = 'search_miss' and term is not null and product_id is null) or (kind <> 'search_miss' and product_id is not null and term is null))
+);
+create index if not exists events_created_idx on public.events (created_at desc);
+alter table public.events enable row level security;
+drop policy if exists "visitors add events" on public.events;
+drop policy if exists "visitors add events" on public.events;
+create policy "visitors add events" on public.events for insert to anon with check (true);
+drop policy if exists "staff manage events" on public.events;
+drop policy if exists "staff manage events" on public.events;
+create policy "staff manage events" on public.events for all to authenticated using (true) with check (true);
+grant insert on public.events to anon;
+grant select, insert, update, delete on public.events to authenticated;
+-- Old events are deleted automatically when staff open the Insights tab (keeps the database small).
+create or replace function public.prune_events() returns void language sql security invoker as $$
+  delete from public.events where created_at < now() - interval '90 days'
+$$;
+revoke execute on function public.prune_events() from public, anon;
+grant execute on function public.prune_events() to authenticated;
+
 -- ===== 015_grants.sql =====
 -- Table permissions. Newer Supabase projects no longer give the website's API roles access to new tables
 -- automatically, which shows up as "403" errors in the browser. Run this after the other files; safe to run again.
@@ -251,10 +279,11 @@ begin
     if to_regclass('public.' || t) is null then raise notice 'Table % does not exist yet, skipped', t;
     else execute format('grant select on public.%I to anon', t); end if;
   end loop;
-  foreach t in array array['quotes','repairs','prices','gallery','reviews','site_settings','products','product_images'] loop   -- staff can do everything
+  foreach t in array array['quotes','repairs','prices','gallery','reviews','site_settings','products','product_images','events'] loop   -- staff can do everything
     if to_regclass('public.' || t) is null then raise notice 'Table % does not exist yet, skipped', t;
     else execute format('grant select, insert, update, delete on public.%I to authenticated', t); end if;
   end loop;
   if to_regclass('public.repair_seq') is not null then execute 'grant usage, select on sequence public.repair_seq to authenticated'; end if;   -- staff booking a repair needs the job-code counter
+  if to_regclass('public.events') is not null then execute 'grant insert on public.events to anon'; end if;   -- visitors can log a view, never read the log
   if to_regclass('public.quotes') is not null then execute 'grant insert on public.quotes to anon'; end if;   -- visitors can send quotes, never read them
 end $$;

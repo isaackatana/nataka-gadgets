@@ -4,6 +4,7 @@ import { url } from './Gallery'
 import { kes, catPath, productPath, SERVICE_FOR, type Product } from './shopData'
 import data from './services.json'
 import SiteFooter from './Footer'
+import { track } from './track'
 import { wa } from './Shop'
 import Notice from './Notice'
 import Callback from './Callback'
@@ -23,6 +24,7 @@ export default function ProductPage({ addr }: { addr: string }) {
       const prod = (data as Product | null) ?? null
       if (!live) return
       setP(prod); setSel(0); if (!prod) return
+      track('view', { product_id: prod.id })
       if (prod.slug && addr !== prod.slug) history.replaceState(null, '', `/shop/${prod.slug}`)
       const im = await supabase.from('product_images').select('path').eq('product_id', prod.id).order('position').order('created_at')
       const rest = ((im.data ?? []) as { path: string }[]).map(r => r.path).filter(x => x !== prod.image_path)
@@ -68,8 +70,8 @@ export default function ProductPage({ addr }: { addr: string }) {
         {p.description && <p className="mt-4 whitespace-pre-line">{p.description}</p>}
         {p.compatible && <p className="mt-4"><b>Compatible with:</b> {p.compatible}</p>}
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href={wa(p)} className="bg-mag px-6 py-3 font-bold text-white">{p.in_stock ? 'Order on WhatsApp' : 'Ask when it is back'}</a>
-          <a href={ask} className="border-2 border-ink bg-yel px-6 py-3 font-bold">{fitCheck ? 'Check it fits my device' : 'Ask a question'}</a>
+          <a href={wa(p)} onClick={() => track(p.in_stock ? 'order' : 'ask', { product_id: p.id })} className="bg-mag px-6 py-3 font-bold text-white">{p.in_stock ? 'Order on WhatsApp' : 'Ask when it is back'}</a>
+          <a href={ask} onClick={() => track('ask', { product_id: p.id })} className="border-2 border-ink bg-yel px-6 py-3 font-bold">{fitCheck ? 'Check it fits my device' : 'Ask a question'}</a>
           <a href={share} className="border-2 border-ink px-6 py-3 font-bold">Share on WhatsApp</a></div>
         {svc && <p className="mt-3 text-sm">Want us to fit it for you? See our <a className="underline" href={`/services/${svc.slug}`}>{svc.title.toLowerCase()}</a> service.</p>}
         <p className="mt-4 text-sm text-ink/70">Not sure it suits your device? Message us the model before you order. We confirm the fit and arrange collection.</p>
