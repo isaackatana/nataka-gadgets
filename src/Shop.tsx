@@ -3,7 +3,7 @@ import { supabase, WA } from './supabase'
 import { url } from './Gallery'
 import { kes, slug, catPath, productPath, type Product } from './shopData'
 import SiteFooter from './Footer'
-import { track } from './track'
+import { track } from './analytics'
 import Notice from './Notice'
 import Callback from './Callback'
 
