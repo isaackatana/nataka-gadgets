@@ -5,6 +5,14 @@ import { kes, catPath, productPath, SERVICE_FOR, type Product } from './shopData
 import data from './services.json'
 import SiteFooter from './Footer'
 import { track } from './analytics'
+
+// Sets a share-preview tag in the page head and returns a function that puts the old value back.
+function setMeta(attr: 'property' | 'name', key: string, value: string) {
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`); const old = el?.getAttribute('content') ?? null; const created = !el
+  if (!el) { el = document.createElement('meta'); el.setAttribute(attr, key); document.head.appendChild(el) }
+  el.setAttribute('content', value)
+  return () => { if (created) el!.remove(); else if (old !== null) el!.setAttribute('content', old) }
+}
 import { wa } from './Shop'
 import Notice from './Notice'
 import Callback from './Callback'
@@ -44,7 +52,12 @@ export default function ProductPage({ addr }: { addr: string }) {
     const ld = document.createElement('script'); ld.type = 'application/ld+json'
     ld.text = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description || p.name, category: p.category, ...(imgs[0] && { image: url(imgs[0]) }), offers: { '@type': 'Offer', priceCurrency: 'KES', price: p.price_kes, availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } }).replace(/</g, '\\u003c')
     document.head.appendChild(ld)
-    return () => { ld.remove(); if (old !== null) meta?.setAttribute('content', old) }
+    // Share-preview tags too, so tools that read the page after it loads (and your local test site) show this product's photo.
+    // WhatsApp and Facebook read the page the server sends, which the build prepares for every product.
+    const page = `${location.origin}/shop/${p.slug || p.id}`, desc = `${p.name}, ${kes(p.price_kes)}. ${p.description || 'Repair part or tool.'}`.slice(0, 200), img = imgs[0] ? url(imgs[0]) : `${location.origin}/og-default.png`
+    const undo = [setMeta('property', 'og:title', `${p.name} | Nataka Gadgets`), setMeta('property', 'og:description', desc), setMeta('property', 'og:type', 'product'), setMeta('property', 'og:url', page),
+      setMeta('property', 'og:image', img), setMeta('property', 'og:image:alt', p.name), setMeta('name', 'twitter:title', `${p.name} | Nataka Gadgets`), setMeta('name', 'twitter:description', desc), setMeta('name', 'twitter:image', img)]
+    return () => { ld.remove(); if (old !== null) meta?.setAttribute('content', old); undo.forEach(f => f()) }
   }, [p, imgs])
   const head = <><Notice /><header className="border-b-2 border-ink bg-sheet"><nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
     <a href="/" className="text-lg font-black" style={{ fontStretch: '115%' }}>Nataka <span className="text-cyan">Gadgets</span> <span className="whitespace-nowrap text-mag">Tech Care</span></a>

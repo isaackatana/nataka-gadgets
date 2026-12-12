@@ -16,7 +16,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
 const clip = (s, n = 155) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s }
 const kes = n => 'KSh ' + Number(n).toLocaleString('en-US')
 const inArea = AREA ? ' in ' + AREA : ''
-const base = readFileSync('dist/index.html', 'utf8')
+const base = readFileSync('dist/index.html', 'utf8').replace(/<!--seo-->[\s\S]*?<!--\/seo-->/g, '')
 const DEFAULT_IMG = SITE ? `${SITE}/og-default.png` : ''
 const ctx = { '@context': 'https://schema.org' }
 const biz = { '@type': ['LocalBusiness', 'ElectronicsStore'], name: NAME, ...(SITE && { url: SITE, image: DEFAULT_IMG }), ...(WA && { telephone: '+' + WA }), ...(AREA && { areaServed: AREA }), ...(SOCIAL.length && { sameAs: SOCIAL }) }
@@ -34,7 +34,8 @@ const pageHead = (title, desc, path, ld, o = {}) => {
     ...(o.meta || []),
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
   ].filter(Boolean).join('')
-  return base.replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>`).replace(/(<meta name="description" content=")[^"]*"/, `$1${esc(d)}"`).replace('</head>', tags + '</head>')
+  const marked = `<!--seo-->${tags}<!--/seo-->`
+  return base.replace(/<title>.*?<\/title>/, `<title>${esc(title)}</title>`).replace(/(<meta name="description" content=")[^"]*"/, `$1${esc(d)}"`).replace('</head>', marked + '</head>')
 }
 // Titles stay short enough for Google (about 60 characters): the brand is shortened and the long ones are rewritten.
 const tidyTitle = (t, path) => path === '/' ? `Phone & laptop repair${inArea} | Nataka Gadgets` : path === '/shop' ? `Phone & laptop parts and tools${inArea} | Nataka Gadgets` : t.replace(` | ${NAME}`, ' | Nataka Gadgets')
@@ -56,7 +57,7 @@ const bodyFor = (path, title, desc) => {
 }
 const siteNav = () => `<nav aria-label="Site"><ul>${[a('/', 'Home'), ...data.services.map(s => a(`/services/${s.slug}`, s.title)), a('/shop', 'Repair parts and tools'), ...cats().map(c => a(`/shop/category/${slug(c)}`, c))].map(x => `<li>${x}</li>`).join('')}</ul></nav>`
 const page = (title, desc, path, ld, o = {}) => pageHead(tidyTitle(title, path), desc, path, ld, o)
-  .replace('<div id="root"></div>', () => `<div id="root"><div style="${hidden}">${bodyFor(path, tidyTitle(title, path), desc)}${siteNav()}</div></div>`)
+  .replace('<div id="root"></div>', () => `<div id="root"><!--seo--><div style="${hidden}">${bodyFor(path, tidyTitle(title, path), desc)}${siteNav()}</div><!--/seo--></div>`)
 const write = (dir, html) => { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/index.html`, html) }
 
 // One page per visible product, read from the database.
