@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@theme{--font-sans:"Archivo",system-ui,sans-serif;--color-ink:#14213D;--color-cyan:#00A6D6;--color-mag:#E5287A;--color-yel:#FFC400;--color-sheet:#F3F5F8}
+@theme{--font-sans:"Archivo Variable",system-ui,sans-serif;--color-ink:#14213D;--color-cyan:#00A6D6;--color-mag:#E5287A;--color-yel:#FFC400;--color-sheet:#F3F5F8}
 body{font-family:var(--font-sans);color:var(--color-ink);background:var(--color-sheet)}
 h1,h2,h3{font-stretch:112%;letter-spacing:-.01em}
 :focus-visible{outline:3px solid var(--color-mag);outline-offset:2px}

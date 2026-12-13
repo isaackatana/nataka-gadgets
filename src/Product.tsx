@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase, WA } from './supabase'
+import { db, WA, thumbUrl, fullIfMissing } from './db'
 import { url } from './Gallery'
 import { kes, catPath, productPath, SERVICE_FOR, type Product } from './shopData'
 import data from './services.json'
@@ -28,15 +28,15 @@ export default function ProductPage({ addr }: { addr: string }) {
   useEffect(() => {
     let live = true
     ;(async () => {
-      const { data } = await supabase.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
+      const { data } = await db.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
       const prod = (data as Product | null) ?? null
       if (!live) return
       setP(prod); setSel(0); if (!prod) return
       track('view', { product_id: prod.id })
       if (prod.slug && addr !== prod.slug) history.replaceState(null, '', `/shop/${prod.slug}`)
-      const im = await supabase.from('product_images').select('path').eq('product_id', prod.id).order('position').order('created_at')
+      const im = await db.from('product_images').select('path').eq('product_id', prod.id).order('position').order('created_at')
       const rest = ((im.data ?? []) as { path: string }[]).map(r => r.path).filter(x => x !== prod.image_path)
-      const rel = await supabase.from('products').select('*').eq('active', true).eq('category', prod.category).neq('id', prod.id).limit(4)
+      const rel = await db.from('products').select('*').eq('active', true).eq('category', prod.category).neq('id', prod.id).limit(4)
       if (live) { setImgs([...(prod.image_path ? [prod.image_path] : []), ...rest]); setMore((rel.data as Product[]) ?? []) }
     })()
     return () => { live = false }
@@ -73,7 +73,7 @@ export default function ProductPage({ addr }: { addr: string }) {
     <div className="mt-5 grid gap-8 md:grid-cols-2">
       <div>
         {imgs.length > 0 ? <img src={url(imgs[Math.min(sel, imgs.length - 1)])} alt={p.name} className="aspect-square w-full bg-white object-contain" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-ink/50">No photo yet</div>}
-        {imgs.length > 1 && <ul className="mt-3 grid grid-cols-5 gap-2">{imgs.map((x, k) => <li key={x}><button aria-label={`Show photo ${k + 1}`} aria-pressed={k === sel} onClick={() => setSel(k)} className={'block w-full border-2 ' + (k === sel ? 'border-mag' : 'border-ink')}><img src={url(x)} alt="" loading="lazy" className="aspect-square w-full object-cover" /></button></li>)}</ul>}
+        {imgs.length > 1 && <ul className="mt-3 grid grid-cols-5 gap-2">{imgs.map((x, k) => <li key={x}><button aria-label={`Show photo ${k + 1}`} aria-pressed={k === sel} onClick={() => setSel(k)} className={'block w-full border-2 ' + (k === sel ? 'border-mag' : 'border-ink')}><img src={thumbUrl(x)} onError={fullIfMissing(x)} alt="" loading="lazy" className="aspect-square w-full object-cover" /></button></li>)}</ul>}
       </div>
       <div>
         <p className="text-sm font-semibold text-ink/70">{p.category}</p>
@@ -91,7 +91,7 @@ export default function ProductPage({ addr }: { addr: string }) {
       </div></div>
     {more.length > 0 && <section className="mt-14"><h2 className="text-2xl font-black">More in {p.category}</h2>
       <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">{more.map(m => <li key={m.id} className="bg-white"><a href={productPath(m)} className="block">
-        {m.image_path ? <img src={url(m.image_path)} alt="" loading="lazy" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-sm text-ink/50">No photo</div>}
+        {m.image_path ? <img src={thumbUrl(m.image_path)} onError={fullIfMissing(m.image_path)} alt="" loading="lazy" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-sm text-ink/50">No photo</div>}
         <div className="p-3"><b>{m.name}</b><p className="font-black">{kes(m.price_kes)}</p></div></a></li>)}</ul></section>}
   </main><Callback /><SiteFooter /></>
 }

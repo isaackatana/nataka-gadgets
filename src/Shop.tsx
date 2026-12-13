@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase, WA } from './supabase'
+import { db, WA, thumbUrl, fullIfMissing } from './db'
 import { url } from './Gallery'
 import { kes, slug, catPath, productPath, type Product } from './shopData'
 import SiteFooter from './Footer'
@@ -11,7 +11,7 @@ export const wa = (p: Product) => `https://wa.me/${WA}?text=${encodeURIComponent
 
 export function Shop({ limit, catSlug }: { limit?: number; catSlug?: string }) {
   const [rows, setRows] = useState<Product[] | null>(null); const [q, setQ] = useState('')
-  useEffect(() => { supabase.from('products').select('*').eq('active', true).order('created_at', { ascending: false }).then(({ data }) => setRows((data as Product[]) ?? [])) }, [])
+  useEffect(() => { db.from('products').select('*').eq('active', true).order('created_at', { ascending: false }).then(({ data }) => setRows((data as Product[]) ?? [])) }, [])
   useEffect(() => { // a category address with no products must not be indexed
     if (rows && catSlug && !rows.some(r => slug(r.category) === catSlug)) { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); return () => m.remove() }
   }, [rows, catSlug])
@@ -35,7 +35,7 @@ export function Shop({ limit, catSlug }: { limit?: number; catSlug?: string }) {
       <input aria-label="Search products" placeholder="Search or type your phone model" className="border-2 border-ink bg-white p-2" value={q} onChange={e => setQ(e.target.value)} />
       {['', ...cats].map(c => <a key={c} href={c ? catPath(c) : '/shop'} aria-current={act === c ? 'page' : undefined} className={'border-2 border-ink px-3 py-2 font-semibold ' + (act === c ? 'bg-ink text-white' : 'bg-white')}>{c || 'All'}</a>)}</div>}
     <ul className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">{list.map(p => <li key={p.id} className="flex flex-col bg-white">
-      <a href={productPath(p)} aria-label={`View details: ${p.name}`}>{p.image_path ? <img src={url(p.image_path)} alt={p.name} loading="lazy" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-sm text-ink/50">No photo</div>}</a>
+      <a href={productPath(p)} aria-label={`View details: ${p.name}`}>{p.image_path ? <img src={thumbUrl(p.image_path)} onError={fullIfMissing(p.image_path)} alt={p.name} loading="lazy" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center bg-sheet text-sm text-ink/50">No photo</div>}</a>
       <div className="flex flex-1 flex-col p-3"><h3 className="font-bold"><a href={productPath(p)} className="hover:underline">{p.name}</a></h3><p className="text-sm text-ink/70">{p.category}</p>
         {p.description && <p className="mt-1 line-clamp-2 text-sm">{p.description}</p>}
         <p className="mt-2 text-lg font-black">{kes(p.price_kes)}</p>

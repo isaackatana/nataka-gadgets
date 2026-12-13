@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase'
+import { db } from './db'
 export type S = Record<string, string>
 export const safeUrl = (u?: string) => (u && /^https:\/\//i.test(u) ? u : '')
 export const useSettings = () => {
   const [s, setS] = useState<S>({}); const [ready, setReady] = useState(false)
-  useEffect(() => { supabase.from('site_settings').select('key,value').then(({ data }) => { setS(Object.fromEntries((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]))); setReady(true) }) }, [])
+  useEffect(() => { db.from('site_settings').select('key,value').then(({ data }) => { setS(Object.fromEntries((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]))); setReady(true) }) }, [])
   return { s, setS, ready }
 }
 

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { url, type Item } from './Gallery'
+import { thumbPath, thumbUrl, fullIfMissing } from './db'
 
 // Shrinks phone photos to max 1200px JPEG before upload to save data and storage.
-export async function shrink(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file); const s = Math.min(1, 1200 / Math.max(bmp.width, bmp.height))
+export const shrink = (file: Blob) => shrinkTo(file, 1200, 0.82)
+export async function shrinkTo(file: Blob, max: number, quality: number): Promise<Blob> {
+  const bmp = await createImageBitmap(file); const s = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s)
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
-  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Could not read image'))), 'image/jpeg', 0.82))
+  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Could not read image'))), 'image/jpeg', quality))
 }
 
 export default function GalleryAdmin() {
@@ -20,6 +22,7 @@ export default function GalleryAdmin() {
     try {
       const path = `${crypto.randomUUID()}.jpg`
       const up = await supabase.storage.from('gallery').upload(path, await shrink(file), { contentType: 'image/jpeg' })
+      if (!up.error) await supabase.storage.from('gallery').upload(thumbPath(path), await shrinkTo(file, 400, 0.75), { contentType: 'image/jpeg' }).catch(() => {}) // small copy for fast pages
       if (up.error) throw up.error
       const ins = await supabase.from('gallery').insert({ title, category, path })
       if (ins.error) throw ins.error
@@ -27,7 +30,7 @@ export default function GalleryAdmin() {
     } catch (x) { setErr('Could not upload: ' + (x as Error).message) }
     setBusy(false)
   }
-  async function remove(r: Item) { await supabase.storage.from('gallery').remove([r.path]); await supabase.from('gallery').delete().eq('id', r.id); load() }
+  async function remove(r: Item) { await supabase.storage.from('gallery').remove([r.path, thumbPath(r.path)]); await supabase.from('gallery').delete().eq('id', r.id); load() }
   const i = 'border-2 border-ink bg-white p-2 w-full'
   return <div className="mt-6">
     <form onSubmit={add} className="grid gap-2 border-2 border-ink bg-white p-4 sm:grid-cols-3">
@@ -38,6 +41,6 @@ export default function GalleryAdmin() {
     </form>
     {rows.length === 0 && <p className="mt-6">No photos yet. The Our work section stays hidden on the site until you add one.</p>}
     <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{rows.map(r => <li key={r.id} className="border-2 border-ink bg-white p-2">
-      <img src={url(r.path)} alt={r.title} className="aspect-square w-full object-cover" /><div className="mt-1 text-sm font-semibold">{r.title}</div>
+      <img src={thumbUrl(r.path)} onError={fullIfMissing(r.path)} alt={r.title} className="aspect-square w-full object-cover" /><div className="mt-1 text-sm font-semibold">{r.title}</div>
       <button className="text-sm underline" onClick={() => remove(r)}>Remove</button></li>)}</ul></div>
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from './supabase'
+import { db } from './db'
 export const STEPS = ['received', 'diagnosing', 'waiting for parts', 'repairing', 'ready for pickup', 'collected']
 type Job = { code: string; device: string; status: string; note: string; updated_at: string }
 
@@ -8,7 +8,7 @@ function ReviewForm({ code, phone }: { code: string; phone: string }) {
   const [rating, setRating] = useState(5); const [body, setBody] = useState(''); const [res, setRes] = useState('')
   async function send(e: React.FormEvent) {
     e.preventDefault()
-    const { data, error } = await supabase.rpc('submit_review', { p_code: code, p_phone: phone, p_rating: rating, p_body: body })
+    const { data, error } = await db.rpc('submit_review', { p_code: code, p_phone: phone, p_rating: rating, p_body: body })
     setRes(error ? 'error' : String(data))
   }
   if (res === 'ok') return <p className="mt-4 font-bold">Thank you. Your review will show on the site after we approve it.</p>
@@ -26,7 +26,7 @@ export default function Track() {
   const [job, setJob] = useState<Job | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
   async function look(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(''); setJob(null)
-    const { data, error } = await supabase.rpc('track_repair', { p_code: code, p_phone: phone })
+    const { data, error } = await db.rpc('track_repair', { p_code: code, p_phone: phone })
     setBusy(false)
     if (error) setMsg('Could not check right now. Try again or message us on WhatsApp.')
     else if (!data || data.length === 0) setMsg('No repair found. Check the job code on your receipt and the phone number you gave us.')

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from './supabase'
+import { db } from './db'
 
 // Saves into the quotes inbox as a "Callback request" (the quote email alert covers it too).
 export default function Callback() {
@@ -9,7 +9,7 @@ export default function Callback() {
     e.preventDefault()
     if (trap) return setState('sent') // bots fill the hidden field; pretend it worked
     setState('sending')
-    const { error } = await supabase.from('quotes').insert({ ...f, service: 'Callback request', details: 'Customer asked for a call back.' })
+    const { error } = await db.from('quotes').insert({ ...f, service: 'Callback request', details: 'Customer asked for a call back.' })
     setState(error ? 'error' : 'sent')
   }
   const i = 'border-2 border-ink bg-white p-3 w-full'

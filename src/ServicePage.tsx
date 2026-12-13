@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import data from './services.json'
-import { WA } from './supabase'
+import { WA } from './db'
 import Notice from './Notice'
 import Callback from './Callback'
 import SiteFooter, { useCategories } from './Footer'

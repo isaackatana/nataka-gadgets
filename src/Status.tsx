@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase'
+import { db } from './db'
 import data from './services.json'
 
 // Open your site address followed by /#/status to see whether this deployed copy can reach the database.
@@ -11,7 +11,7 @@ export default function Status() {
   const [res, setRes] = useState('Checking...')
   useEffect(() => {
     if (!host || host === 'localhost') { setRes('FAILED: skipped, there is no database address in this build'); return }
-    supabase.from('products').select('id', { count: 'exact', head: true }).eq('active', true)
+    db.from('products').select('id', { count: 'exact', head: true }).eq('active', true)
       .then(({ count, error, status }) => setRes(error ? `FAILED (code ${status}): ${error.message || 'could not reach the database'}` : `OK: ${count ?? 0} visible products`), () => setRes('FAILED: could not reach the database'))
   }, [host])
   // Do Google and WhatsApp get the pre-built page (with its own title, description and share image) rather than the generic one?

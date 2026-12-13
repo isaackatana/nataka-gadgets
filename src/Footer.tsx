@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { supabase, WA } from './supabase'
+import { db, WA } from './db'
 import data from './services.json'
 import { catPath } from './shopData'
 
 // Categories that currently have visible products, loaded once and shared by every footer and link list.
 let cache: Promise<string[]> | null = null
-const load = async () => { const { data: rows } = await supabase.from('products').select('category').eq('active', true); return [...new Set((rows ?? []).map(r => r.category as string))] }
+const load = async () => { const { data: rows } = await db.from('products').select('category').eq('active', true); return [...new Set((rows ?? []).map(r => r.category as string))] }
 export function useCategories() {
   const [c, setC] = useState<string[]>([])
   useEffect(() => { cache ??= load().catch(() => []); cache.then(setC) }, [])

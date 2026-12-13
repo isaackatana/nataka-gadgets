@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { supabase, WA } from './supabase'
+import { db, WA } from './db'
 const Admin = lazy(() => import('./Admin')) // staff code is only downloaded when the staff area is opened, keeping the public site fast
 import Track from './Track'
 import Prices from './Prices'
@@ -31,7 +31,7 @@ function QuoteForm() {
     e.preventDefault()
     if (trap) return setState('sent') // bots fill the hidden field; pretend it worked
     setState('sending')
-    const { error } = await supabase.from('quotes').insert(f)
+    const { error } = await db.from('quotes').insert(f)
     setState(error ? 'error' : 'sent')
   }
   const field = 'mt-1 w-full border-2 border-ink bg-white p-3'

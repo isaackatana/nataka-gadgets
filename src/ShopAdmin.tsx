@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { url } from './Gallery'
-import { shrink } from './GalleryAdmin'
+import { shrink, shrinkTo } from './GalleryAdmin'
+import { thumbPath, thumbUrl, fullIfMissing } from './db'
+import Thumbs from './Thumbs'
 import { CATS, productPath, type Product, type ProductImage } from './shopData'
 import { downloadCsv } from './Backup'
 
@@ -11,6 +13,7 @@ async function uploadPhotos(productId: string, files: File[], hasMain: boolean, 
     onStep?.(k + 1)
     const path = `shop/${crypto.randomUUID()}.jpg`
     const up = await supabase.storage.from('gallery').upload(path, await shrink(files[k]), { contentType: 'image/jpeg' }); if (up.error) throw up.error
+    await supabase.storage.from('gallery').upload(thumbPath(path), await shrinkTo(files[k], 400, 0.75), { contentType: 'image/jpeg' }).catch(() => {}) // small copy for fast pages
     const ins = await supabase.from('product_images').insert({ product_id: productId, path, position: startPos + k }); if (ins.error) throw ins.error
     if (!hasMain && k === 0) { const m = await supabase.from('products').update({ image_path: path }).eq('id', productId); if (m.error) throw m.error }
   }
@@ -36,7 +39,7 @@ function Editor({ p, onChange }: { p: Product; onChange: () => void }) {
   async function makeMain(i: ProductImage) { await supabase.from('products').update({ image_path: i.path }).eq('id', p.id); onChange() }
   async function removeImg(i: ProductImage) {
     if (!confirm('Remove this photo?')) return
-    await supabase.storage.from('gallery').remove([i.path]); await supabase.from('product_images').delete().eq('id', i.id)
+    await supabase.storage.from('gallery').remove([i.path, thumbPath(i.path)]); await supabase.from('product_images').delete().eq('id', i.id)
     if (p.image_path === i.path) await supabase.from('products').update({ image_path: imgs.find(x => x.id !== i.id)?.path ?? null }).eq('id', p.id)
     await loadImgs(); onChange()
   }
@@ -45,7 +48,7 @@ function Editor({ p, onChange }: { p: Product; onChange: () => void }) {
     <h3 className="font-black">Photos</h3>
     <p className="text-sm text-ink/70">The main photo shows first on the shop and on the product page. Add as many as you like.</p>
     <ul className="mt-2 flex flex-wrap gap-3">{imgs.map(i => <li key={i.id} className="w-28">
-      <img src={url(i.path)} alt="" className="aspect-square w-full object-cover" />
+      <img src={thumbUrl(i.path)} onError={fullIfMissing(i.path)} alt="" className="aspect-square w-full object-cover" />
       <div className="mt-1 text-xs">{p.image_path === i.path ? <b>Main photo</b> : <button className="underline" onClick={() => makeMain(i)}>Make main</button>}</div>
       <button className="text-xs underline" onClick={() => removeImg(i)}>Remove</button></li>)}
       {imgs.length === 0 && <li className="text-sm">No photos yet.</li>}</ul>
@@ -97,7 +100,7 @@ export default function ShopAdmin() {
     if (!confirm(`Delete "${p.name}" and its photos?`)) return
     const { data } = await supabase.from('product_images').select('path').eq('product_id', p.id)
     const paths = [...new Set([...(data ?? []).map(r => r.path as string), ...(p.image_path ? [p.image_path] : [])])]
-    if (paths.length) await supabase.storage.from('gallery').remove(paths)
+    if (paths.length) await supabase.storage.from('gallery').remove([...paths, ...paths.map(thumbPath)])
     await supabase.from('products').delete().eq('id', p.id); load()
   }
   const i = 'border-2 border-ink bg-white p-2 w-full'
@@ -114,9 +117,10 @@ export default function ShopAdmin() {
       <button disabled={busy} className="bg-ink px-4 py-2 font-bold text-white disabled:opacity-60 sm:col-span-3">{busy ? 'Saving...' : 'Add product'}</button>
     </form>
     {rows.length === 0 && <p className="mt-6">No products yet. The Repair parts and tools section stays hidden on the site until you add one.</p>}
+    <Thumbs />
     {rows.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2"><button className="border-2 border-ink bg-yel px-4 py-2 font-bold" onClick={() => downloadCsv(`nataka-stock-list-${new Date().toISOString().slice(0, 10)}.csv`, stockRows(rows))}>Download stock list</button><button className="border-2 border-ink bg-white px-4 py-2 font-bold" onClick={() => printStock(rows)}>Print stock list</button><span className="text-sm text-ink/70">Includes an empty column to write what you count on the shelf.</span></div>}
     <ul className="mt-4 space-y-2">{rows.map(p => <li key={p.id} className="flex flex-wrap items-center gap-3 border-2 border-ink bg-white p-3">
-      {p.image_path ? <img src={url(p.image_path)} alt="" className="h-16 w-16 object-cover" /> : <div className="h-16 w-16 bg-sheet" />}
+      {p.image_path ? <img src={thumbUrl(p.image_path)} onError={fullIfMissing(p.image_path)} alt="" className="h-16 w-16 object-cover" /> : <div className="h-16 w-16 bg-sheet" />}
       <div className="min-w-40 flex-1"><b>{p.name}</b><div className="text-sm text-ink/70">{p.category}{!p.active && ' · hidden from site'}</div></div>
       <label className="text-sm font-semibold">KSh <input type="number" min={0} defaultValue={p.price_kes} onBlur={e => { const v = Math.round(+e.target.value); if (v !== p.price_kes && v >= 0) upd(p.id, { price_kes: v }) }} className="w-24 border-2 border-ink p-1" /></label>
       <label className="text-sm font-semibold">Qty <input type="number" min={0} placeholder="-" aria-label={`Quantity of ${p.name}`} defaultValue={p.quantity ?? ''} key={p.quantity ?? 'none'} onBlur={e => { const t = e.target.value.trim(); const v = t === '' ? null : Math.max(0, Math.round(+t)); if (v !== p.quantity) setQty(p, v) }} className="w-16 border-2 border-ink p-1" /></label>

@@ -21,8 +21,9 @@ Log in at your site address followed by `/#/admin`. Everything below happens in 
 ## Products (set aside an hour in week one)
 1. **Products**: correct every price. Edit the KSh box and click away to save.
 2. Press **Photos and details** on each product. Add 2 to 4 clear photos (front, back, in hand), choose the main one, write a short description, and fill in **Compatible with** (the phone or laptop models it fits). Customers can search the shop by model. Each product also gets a readable web address from its name (for example `/shop/samsung-a14-screen`); leave it alone unless you must change it, because links you already shared stop working.
-3. Use **Hide** for anything you do not stock. Hidden products do not show on the site.
-4. Add new stock with the form at the top.
+3. Press **Make photos load faster** once at the top of Products. It makes small copies of photos uploaded earlier, so the shop opens quickly on mobile data. New photos get their small copy automatically.
+4. Use **Hide** for anything you do not stock. Hidden products do not show on the site.
+5. Add new stock with the form at the top.
 
 ## Once a week
 - **Insights**: see which products people view and tap to order, and which searches found nothing. Stock the things that repeat under "Searches that found nothing". Counts are anonymous and your own visits are not counted.
