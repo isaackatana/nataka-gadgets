@@ -24,11 +24,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // addr is the readable address (samsung-a14-screen) or the old long id address, which still works and moves to the readable one.
 export default function ProductPage({ addr }: { addr: string }) {
   const [p, setP] = useState<Product | null | undefined>(undefined) // undefined = loading, null = not found
+  const [failed, setFailed] = useState(false) // the database did not answer (slow, paused or offline)
   const [imgs, setImgs] = useState<string[]>([]); const [sel, setSel] = useState(0); const [more, setMore] = useState<Product[]>([])
   useEffect(() => {
     let live = true
     ;(async () => {
-      const { data } = await db.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
+      const { data, error } = await db.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
+      if (error && live) setFailed(true)
       const prod = (data as Product | null) ?? null
       if (!live) return
       setP(prod); setSel(0); if (!prod) return
@@ -63,6 +65,7 @@ export default function ProductPage({ addr }: { addr: string }) {
     <a href="/" className="text-lg font-black" style={{ fontStretch: '115%' }}>Nataka <span className="text-cyan">Gadgets</span> <span className="whitespace-nowrap text-mag">Tech Care</span></a>
     <a href="/#quote" className="bg-ink px-4 py-2 font-bold text-white">Get a quote</a></nav></header></>
   if (p === undefined) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><p>Loading...</p></main></>
+  if (p === null && failed) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><h1 className="text-3xl font-black">We could not load this product</h1><p className="mt-3">The connection was slow or failed. <a className="underline" href="">Reload the page</a>, or <a className="underline" href="/shop">see all repair parts and tools</a>.</p></main><Callback /></>
   if (p === null) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><h1 className="text-3xl font-black">We could not find that product</h1><p className="mt-3">It may have been removed. <a className="underline" href="/shop">See all repair parts and tools</a> or message us on WhatsApp to ask.</p></main><Callback /></>
   const fitCheck = !['Tools and kits', 'Accessories'].includes(p.category) // parts must match the exact device model
   const ask = `https://wa.me/${WA}?text=${encodeURIComponent(fitCheck ? `Hi Nataka, will this fit my device? ${p.name} (${kes(p.price_kes)}). My device and model is: ` : `Hi Nataka, I have a question about: ${p.name}. `)}`

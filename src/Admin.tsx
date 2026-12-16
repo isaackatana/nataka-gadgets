@@ -15,7 +15,10 @@ export default function Admin() {
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [err, setErr] = useState('')
   const [rows, setRows] = useState<Quote[]>([]); const [tab, setTab] = useState<'today' | 'quotes' | 'repairs' | 'prices' | 'gallery' | 'reviews' | 'summary' | 'shop' | 'products' | 'insights'>('today')
   const load = async () => { const { data } = await supabase.from('quotes').select('*').order('created_at', { ascending: false }); setRows((data as Quote[]) ?? []) }
-  useEffect(() => { supabase.auth.getSession().then(({ data }) => { setAuthed(!!data.session); if (data.session) load() }) }, [])
+  useEffect(() => { // if the login check does not answer in 6 seconds, show the login form instead of a blank page
+    const t = setTimeout(() => setAuthed(a => a ?? false), 6000)
+    supabase.auth.getSession().then(({ data }) => { setAuthed(!!data.session); if (data.session) load() }).catch(() => setAuthed(false))
+    return () => clearTimeout(t) }, [])
   async function login(e: React.FormEvent) {
     e.preventDefault(); const { error } = await supabase.auth.signInWithPassword({ email, password: pw })
     if (error) setErr(error.message); else { setAuthed(true); load() }

@@ -64,7 +64,7 @@ const write = (dir, html) => { mkdirSync(dir, { recursive: true }); writeFileSyn
 let products = []
 try {
   if (SB && KEY) {
-    const r = await fetch(`${SB}/rest/v1/products?select=*&active=eq.true&order=created_at.desc`, { headers: { apikey: KEY } })
+    const r = await fetch(`${SB}/rest/v1/products?select=*&active=eq.true&order=created_at.desc`, { headers: { apikey: KEY }, signal: AbortSignal.timeout(20000) })
     if (r.ok) products = await r.json(); else console.warn('Could not read products for SEO pages (HTTP ' + r.status + '). Run the database setup file, then redeploy.')
   }
 } catch (e) { console.warn('Could not read products for SEO pages:', e.message) }
