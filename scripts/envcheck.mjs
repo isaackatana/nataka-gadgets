@@ -1,5 +1,6 @@
 // Runs first in `npm run build`. Prints which site settings this build can see (names only, never values),
 // and on Vercel or Cloudflare stops the build if the database settings are missing, so you never deploy a site with no data.
+import './settings.mjs'
 import { loadEnv } from 'vite'
 const env = loadEnv('production', process.cwd(), 'VITE_')
 const need = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'], want = ['VITE_WHATSAPP', 'VITE_SITE_URL']
