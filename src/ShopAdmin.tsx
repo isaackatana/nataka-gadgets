@@ -78,7 +78,7 @@ function printStock(rows: Product[]) {
   w.document.close(); w.focus(); w.print()
 }
 
-export default function ShopAdmin() {
+export default function ShopAdmin({ owner = true }: { owner?: boolean }) { // only owners can delete products
   const [rows, setRows] = useState<Product[]>([]); const [files, setFiles] = useState<File[]>([]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [open, setOpen] = useState<string | null>(null)
   const blank = { name: '', category: CATS[0], price: '', qty: '', description: '', in_stock: true }; const [f, setF] = useState(blank)
   const load = async () => { const { data } = await supabase.from('products').select('*').order('created_at', { ascending: false }); setRows((data as Product[]) ?? []) }
@@ -128,6 +128,6 @@ export default function ShopAdmin() {
       <button className="border-2 border-ink px-3 py-1 font-bold" onClick={() => upd(p.id, { in_stock: !p.in_stock })}>{p.in_stock ? 'In stock' : 'Out of stock'}</button>
       <button className="border-2 border-ink bg-yel px-3 py-1 font-bold" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Close' : 'Photos and details'}</button>
       <button className="underline" onClick={() => upd(p.id, { active: !p.active })}>{p.active ? 'Hide' : 'Show'}</button>
-      <button className="underline" onClick={() => remove(p)}>Delete</button>
+      {owner && <button className="underline" onClick={() => remove(p)}>Delete</button>}
       {open === p.id && <Editor p={p} onChange={load} />}</li>)}</ul></div>
 }

@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
-import { db, WA } from './db'
+import { WA } from './db'
+import { useLive, productsQuery } from './live'
 import data from './services.json'
-import { catPath } from './shopData'
+import { catPath, type Product } from './shopData'
 
 // Categories that currently have visible products, loaded once and shared by every footer and link list.
-let cache: Promise<string[]> | null = null
-const load = async () => { const { data: rows } = await db.from('products').select('category').eq('active', true); return [...new Set((rows ?? []).map(r => r.category as string))] }
 export function useCategories() {
-  const [c, setC] = useState<string[]>([])
-  useEffect(() => { cache ??= load().catch(() => []); cache.then(setC) }, [])
-  return c
+  const rows = useLive<Product[]>('products', productsQuery)
+  return [...new Set((rows ?? []).map(r => r.category))]
 }
 const SOCIAL = ((import.meta.env.VITE_SOCIAL as string | undefined) ?? '').split(',').map(s => s.trim()).filter(Boolean)
 const nameOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, '').split('.')[0] } catch { return u } }

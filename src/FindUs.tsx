@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { db } from './db'
+import { useLive } from './live'
 export type S = Record<string, string>
 export const safeUrl = (u?: string) => (u && /^https:\/\//i.test(u) ? u : '')
-export const useSettings = () => {
-  const [s, setS] = useState<S>({}); const [ready, setReady] = useState(false)
-  useEffect(() => { db.from('site_settings').select('key,value').then(({ data }) => { setS(Object.fromEntries((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]))); setReady(true) }) }, [])
-  return { s, setS, ready }
+const toMap = (rows: { key: string; value: string }[]): S => Object.fromEntries(rows.map(r => [r.key, r.value]))
+export const useSettings = (fresh = false) => { // fresh = the staff editor, which must never start from an older copy
+  const rows = useLive<{ key: string; value: string }[]>('settings', () => db.from('site_settings').select('key,value'), fresh)
+  const [s, setS] = useState<S>({}); const [edited, setEdited] = useState(false)
+  useEffect(() => { if (rows && !edited) setS(toMap(rows)) }, [rows])
+  return { s: edited || !rows ? s : toMap(rows), setS: (v: S | ((p: S) => S)) => { setEdited(true); setS(v) }, ready: rows !== null }
 }
 
 export default function FindUs() {

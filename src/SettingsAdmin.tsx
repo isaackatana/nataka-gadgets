@@ -11,7 +11,7 @@ const fields = [
 ] as const
 
 export default function SettingsAdmin() {
-  const { s, setS, ready } = useSettings(); const [msg, setMsg] = useState('')
+  const { s, setS, ready } = useSettings(true); const [msg, setMsg] = useState('')
   async function save(e: React.FormEvent) {
     e.preventDefault(); setMsg('')
     if (s.map_url && !/^https:\/\//i.test(s.map_url)) return setMsg('The Google Maps link must start with https://')

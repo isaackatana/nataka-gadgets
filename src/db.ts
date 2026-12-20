@@ -3,14 +3,7 @@
 import { PostgrestClient } from '@supabase/postgrest-js'
 import type { SyntheticEvent } from 'react'
 const BASE = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? 'http://localhost').replace(/\/$/, '')
-// Every database call gives up after 10 seconds, so a slow or paused database shows a message instead of loading forever.
-// The library's own automatic retries are off for the same reason (they could stretch one call to over 30 seconds).
-const timedFetch: typeof fetch = (input, init) => {
-  const c = new AbortController(); const id = setTimeout(() => c.abort(), 10000)
-  init?.signal?.addEventListener('abort', () => c.abort())
-  return fetch(input, { ...init, signal: c.signal }).finally(() => clearTimeout(id))
-}
-export const db = new PostgrestClient(`${BASE}/rest/v1`, { headers: { apikey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? 'missing' }, fetch: timedFetch, retry: false })
+export const db = new PostgrestClient(`${BASE}/rest/v1`, { headers: { apikey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? 'missing' } })
 export const WA = (import.meta.env.VITE_WHATSAPP as string | undefined) ?? ''
 export const publicUrl = (path: string) => `${BASE}/storage/v1/object/public/gallery/${path}`
 // Every photo also gets a small copy (about 400px, ending in _t.jpg) made when it is uploaded. Lists and cards show the small

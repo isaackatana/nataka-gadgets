@@ -3,17 +3,14 @@
 // Google structured data, plus sitemap.xml and robots.txt. Google and WhatsApp read these without running JavaScript.
 // Products are read from the database at build time: redeploy after adding products to refresh their pages.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import './settings.mjs'
-import { loadEnv } from 'vite'
-const env = loadEnv('production', process.cwd(), 'VITE_') // reads .env, .env.production and the host's build variables
 const data = JSON.parse(readFileSync('src/services.json', 'utf8'))
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || '' // Vercel supplies this, so no setting is needed on Vercel
-const SITE = (env.VITE_SITE_URL || (vercelHost ? 'https://' + vercelHost : '')).replace(/\/$/, '')
-const AREA = env.VITE_AREA || '', WA = env.VITE_WHATSAPP || ''
-const SB = (env.VITE_SUPABASE_URL || '').replace(/\/$/, ''), KEY = env.VITE_SUPABASE_ANON_KEY || ''
+const SITE = (process.env.VITE_SITE_URL || (vercelHost ? 'https://' + vercelHost : '')).replace(/\/$/, '')
+const AREA = process.env.VITE_AREA || '', WA = process.env.VITE_WHATSAPP || ''
+const SB = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, ''), KEY = process.env.VITE_SUPABASE_ANON_KEY || ''
 const NAME = 'Nataka Gadgets - Tech Care'
-const GV = env.VITE_GOOGLE_VERIFY || '' // Google Search Console HTML-tag token (the only method that works on a *.vercel.app address)
-const SOCIAL = (env.VITE_SOCIAL || '').split(',').map(s => s.trim()).filter(Boolean) // Facebook, Instagram, Google Business links
+const GV = process.env.VITE_GOOGLE_VERIFY || '' // Google Search Console HTML-tag token (the only method that works on a *.vercel.app address)
+const SOCIAL = (process.env.VITE_SOCIAL || '').split(',').map(s => s.trim()).filter(Boolean) // Facebook, Instagram, Google Business links
 const slug = c => c.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 const clip = (s, n = 155) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s }
@@ -28,6 +25,7 @@ const crumbs = items => SITE ? [{ ...ctx, '@type': 'BreadcrumbList', itemListEle
 const pageHead = (title, desc, path, ld, o = {}) => {
   const d = clip(desc), image = o.image || DEFAULT_IMG, m = (p, v) => `<meta property="${p}" content="${esc(v)}"/>`
   const tags = [
+    snapScript,
     GV && `<meta name="google-site-verification" content="${esc(GV)}"/>`,
     SB && `<link rel="preconnect" href="${esc(SB)}" crossorigin/>`,
     SITE && `<link rel="canonical" href="${SITE}${path}"/>`,
@@ -64,13 +62,22 @@ const page = (title, desc, path, ld, o = {}) => pageHead(tidyTitle(title, path),
 const write = (dir, html) => { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/index.html`, html) }
 
 // One page per visible product, read from the database.
-let products = []
+let products = [], productsOk = false
 try {
   if (SB && KEY) {
-    const r = await fetch(`${SB}/rest/v1/products?select=*&active=eq.true&order=created_at.desc`, { headers: { apikey: KEY }, signal: AbortSignal.timeout(20000) })
-    if (r.ok) products = await r.json(); else console.warn('Could not read products for SEO pages (HTTP ' + r.status + '). Run the database setup file, then redeploy.')
+    const r = await fetch(`${SB}/rest/v1/products?select=*&active=eq.true&order=created_at.desc`, { headers: { apikey: KEY } })
+    if (r.ok) { products = await r.json(); productsOk = true } else console.warn('Could not read products for SEO pages (HTTP ' + r.status + '). Run the database setup file, then redeploy.')
   }
 } catch (e) { console.warn('Could not read products for SEO pages:', e.message) }
+// Snapshot of the public shop data, placed inside every page so the first screen needs no wait for the database (see src/live.ts).
+const get = async path => { try { const r = await fetch(`${SB}/rest/v1/${path}`, { headers: { apikey: KEY } }); return r.ok ? await r.json() : null } catch { return null } }
+const snap = {}
+if (SB && KEY) {
+  if (productsOk) snap.products = products
+  const [prices, gallery, reviews, settings] = await Promise.all([get('prices?select=*&category=eq.tech&order=created_at.asc'), get('gallery?select=*&category=eq.tech&order=created_at.desc'), get('reviews?select=*&approved=eq.true&order=created_at.desc&limit=12'), get('site_settings?select=key,value')])
+  if (prices) snap.prices = prices; if (gallery) snap.gallery = gallery; if (reviews) snap.reviews = reviews; if (settings) snap.settings = settings
+}
+const snapScript = Object.keys(snap).length ? `<script>window.__SNAP__=${JSON.stringify(snap).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '')}</script>` : ''
 // Home page (overwrites dist/index.html).
 writeFileSync('dist/index.html', page(`${NAME} | Phone, Laptop & Electronics Repair${inArea}`,
   `Reliable smartphone, laptop and electronics repairs${inArea}, plus repair parts and tools. Message us for a fast quote.`, '/',

@@ -4,14 +4,14 @@ import { url } from './Gallery'
 import { kes, slug, catPath, productPath, type Product } from './shopData'
 import SiteFooter from './Footer'
 import { track } from './analytics'
+import { useLive, productsQuery } from './live'
 import Notice from './Notice'
 import Callback from './Callback'
 
 export const wa = (p: Product) => `https://wa.me/${WA}?text=${encodeURIComponent((p.in_stock ? `Hi Nataka, I would like to order: ${p.name} (${kes(p.price_kes)}).` : `Hi Nataka, when will you have ${p.name} back in stock?`) + ' ' + location.origin + productPath(p))}`
 
 export function Shop({ limit, catSlug }: { limit?: number; catSlug?: string }) {
-  const [rows, setRows] = useState<Product[] | null>(null); const [q, setQ] = useState(''); const [failed, setFailed] = useState(false)
-  useEffect(() => { db.from('products').select('*').eq('active', true).order('created_at', { ascending: false }).then(({ data, error }) => { if (error) setFailed(true); setRows((data as Product[]) ?? []) }) }, [])
+  const rows = useLive<Product[]>('products', productsQuery); const [q, setQ] = useState('')
   useEffect(() => { // a category address with no products must not be indexed
     if (rows && catSlug && !rows.some(r => slug(r.category) === catSlug)) { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); return () => m.remove() }
   }, [rows, catSlug])
@@ -20,8 +20,7 @@ export function Shop({ limit, catSlug }: { limit?: number; catSlug?: string }) {
     const id = setTimeout(() => { if (!rows.some(r => (r.name + ' ' + r.description + ' ' + (r.compatible ?? '')).toLowerCase().includes(t.toLowerCase()))) track('search_miss', { term: t }) }, 1200)
     return () => clearTimeout(id)
   }, [q, rows])
-  if (rows === null) return limit ? null : <p className="mx-auto max-w-6xl px-5 py-10">Loading products...</p>
-  if (failed) return limit ? null : <p role="alert" className="mx-auto max-w-6xl px-5 py-10 font-semibold">We could not load the products just now. <a className="underline" href="">Reload the page</a>, or message us on WhatsApp and we will help you.</p>
+  if (rows === null) return null
   if (rows.length === 0) return limit ? null : <p className="mx-auto max-w-6xl px-5 py-10">Our repair parts and tools list is coming soon. Message us on WhatsApp to ask for what you need.</p>
   const cats = [...new Set(rows.map(r => r.category))]
   const wanted = catSlug ?? slug(new URLSearchParams(location.search).get('cat') ?? '') // the old ?cat= links still work

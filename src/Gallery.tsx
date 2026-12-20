@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { db, publicUrl, thumbUrl, fullIfMissing } from './db'
+import { useLive } from './live'
 export type Item = { id: string; title: string; category: string; path: string }
 export const url = publicUrl
 
 export default function Gallery() {
-  const [rows, setRows] = useState<Item[]>([]); const [open, setOpen] = useState<Item | null>(null)
-  useEffect(() => { db.from('gallery').select('*').eq('category', 'tech').order('created_at', { ascending: false }).then(({ data }) => setRows((data as Item[]) ?? [])) }, [])
+  const rows = useLive<Item[]>('gallery', () => db.from('gallery').select('*').eq('category', 'tech').order('created_at', { ascending: false })) ?? []; const [open, setOpen] = useState<Item | null>(null)
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [])
   if (rows.length === 0) return null
   return <section id="work" className="mx-auto max-w-6xl px-5 py-14">

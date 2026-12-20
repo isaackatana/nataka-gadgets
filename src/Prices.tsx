@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { db } from './db'
+import { useLive } from './live'
 export type Price = { id: string; category: string; item: string; price: string }
 
 export default function Prices() {
-  const [rows, setRows] = useState<Price[]>([])
-  useEffect(() => { db.from('prices').select('*').eq('category', 'tech').order('created_at').then(({ data }) => setRows((data as Price[]) ?? [])) }, [])
+  const rows = useLive<Price[]>('prices', () => db.from('prices').select('*').eq('category', 'tech').order('created_at')) ?? []
   if (rows.length === 0) return null
   return <section id="prices" className="mx-auto max-w-3xl px-5 py-14">
     <h2 className="text-3xl font-black">Repair price guide</h2>

@@ -5,6 +5,7 @@ import { kes, catPath, productPath, SERVICE_FOR, type Product } from './shopData
 import data from './services.json'
 import SiteFooter from './Footer'
 import { track } from './analytics'
+import { snapProducts } from './live'
 
 // Sets a share-preview tag in the page head and returns a function that puts the old value back.
 function setMeta(attr: 'property' | 'name', key: string, value: string) {
@@ -23,22 +24,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // addr is the readable address (samsung-a14-screen) or the old long id address, which still works and moves to the readable one.
 export default function ProductPage({ addr }: { addr: string }) {
-  const [p, setP] = useState<Product | null | undefined>(undefined) // undefined = loading, null = not found
-  const [failed, setFailed] = useState(false) // the database did not answer (slow, paused or offline)
-  const [imgs, setImgs] = useState<string[]>([]); const [sel, setSel] = useState(0); const [more, setMore] = useState<Product[]>([])
+  // The page starts from the build-time snapshot of the shop (instant), then the live data replaces it.
+  const [snap] = useState(() => { const all = snapProducts(); return { me: all.find(x => x.slug === addr || x.id === addr), all } })
+  const [p, setP] = useState<Product | null | undefined>(snap.me) // undefined = loading, null = not found
+  const [imgs, setImgs] = useState<string[]>(snap.me?.image_path ? [snap.me.image_path] : []); const [sel, setSel] = useState(0)
+  const [more, setMore] = useState<Product[]>(() => (snap.me ? snap.all.filter(x => x.category === snap.me!.category && x.id !== snap.me!.id).slice(0, 4) : []))
   useEffect(() => {
     let live = true
     ;(async () => {
-      const { data, error } = await db.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
-      if (error && live) setFailed(true)
+      const { data } = await db.from('products').select('*').eq(UUID.test(addr) ? 'id' : 'slug', addr).maybeSingle()
       const prod = (data as Product | null) ?? null
       if (!live) return
       setP(prod); setSel(0); if (!prod) return
       track('view', { product_id: prod.id })
       if (prod.slug && addr !== prod.slug) history.replaceState(null, '', `/shop/${prod.slug}`)
-      const im = await db.from('product_images').select('path').eq('product_id', prod.id).order('position').order('created_at')
+      const [im, rel] = await Promise.all([ // asked together, not one after the other
+        db.from('product_images').select('path').eq('product_id', prod.id).order('position').order('created_at'),
+        db.from('products').select('*').eq('active', true).eq('category', prod.category).neq('id', prod.id).limit(4)])
       const rest = ((im.data ?? []) as { path: string }[]).map(r => r.path).filter(x => x !== prod.image_path)
-      const rel = await db.from('products').select('*').eq('active', true).eq('category', prod.category).neq('id', prod.id).limit(4)
       if (live) { setImgs([...(prod.image_path ? [prod.image_path] : []), ...rest]); setMore((rel.data as Product[]) ?? []) }
     })()
     return () => { live = false }
@@ -65,7 +68,6 @@ export default function ProductPage({ addr }: { addr: string }) {
     <a href="/" className="text-lg font-black" style={{ fontStretch: '115%' }}>Nataka <span className="text-cyan">Gadgets</span> <span className="whitespace-nowrap text-mag">Tech Care</span></a>
     <a href="/#quote" className="bg-ink px-4 py-2 font-bold text-white">Get a quote</a></nav></header></>
   if (p === undefined) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><p>Loading...</p></main></>
-  if (p === null && failed) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><h1 className="text-3xl font-black">We could not load this product</h1><p className="mt-3">The connection was slow or failed. <a className="underline" href="">Reload the page</a>, or <a className="underline" href="/shop">see all repair parts and tools</a>.</p></main><Callback /></>
   if (p === null) return <>{head}<main className="mx-auto max-w-6xl px-5 py-14"><h1 className="text-3xl font-black">We could not find that product</h1><p className="mt-3">It may have been removed. <a className="underline" href="/shop">See all repair parts and tools</a> or message us on WhatsApp to ask.</p></main><Callback /></>
   const fitCheck = !['Tools and kits', 'Accessories'].includes(p.category) // parts must match the exact device model
   const ask = `https://wa.me/${WA}?text=${encodeURIComponent(fitCheck ? `Hi Nataka, will this fit my device? ${p.name} (${kes(p.price_kes)}). My device and model is: ` : `Hi Nataka, I have a question about: ${p.name}. `)}`

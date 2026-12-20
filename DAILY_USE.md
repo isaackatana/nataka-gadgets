@@ -2,6 +2,9 @@
 
 Log in at your site address followed by `/#/admin`. Everything below happens in the staff area.
 
+## Owner and staff
+The owner can do everything. Staff accounts can use Today, Repair jobs, Quote requests, Gallery, Reviews and Products (add and edit, but not delete). Only the owner sees Price guide, Summary (backups), Insights and Shop details. To add a staff member, create a user in Supabase under Authentication, then Users. To create or reset the owner's email and password in one step, edit and run `supabase/create_owner_account.sql` (after `018_owner_role.sql`).
+
 ## Every morning (5 minutes)
 1. Open **Today**. It shows what needs you now: jobs ready for pickup, new quotes and call-back requests, jobs not updated in 3 days, reviews waiting for approval, and products running low on stock.
 2. Reply to new quotes. Open **Quote requests**, message the customer on WhatsApp, then set the status to *quoted*, *in progress* or *done*.
@@ -39,7 +42,8 @@ Log in at your site address followed by `/#/admin`. Everything below happens in 
 - Added many products? Redeploy once so Google gets the new product pages in the sitemap.
 
 ## If something looks wrong
-- Open your site address followed by `/#/status`. It shows whether the site has its database settings and can read products, and says what to fix.
+- Open your site address followed by `/#/status`. It shows whether the site has its database settings and can read products, and says what to fix. Its Speed check table shows how long pages and the database take on the device you are using. Send a screenshot of it if the site feels slow.
+- The site shows the shop data saved at the last deploy for a moment, then the live data replaces it. After changing many prices or products, redeploy once so search results and WhatsApp previews are up to date too.
 - Shop empty: check the product is not hidden, then hard-refresh (Ctrl+Shift+R).
 - Cannot log in: use the staff email and password set up in Supabase (Authentication, Users).
 - Photo will not upload: check you are logged in, and try a smaller photo.
