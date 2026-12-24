@@ -2,6 +2,7 @@
 // product, each with its own title, description, canonical link, share-preview tags (WhatsApp, Facebook, X) and
 // Google structured data, plus sitemap.xml and robots.txt. Google and WhatsApp read these without running JavaScript.
 // Products are read from the database at build time: redeploy after adding products to refresh their pages.
+import './settings.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 const data = JSON.parse(readFileSync('src/services.json', 'utf8'))
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || '' // Vercel supplies this, so no setting is needed on Vercel
@@ -17,20 +18,24 @@ const clip = (s, n = 155) => { s = String(s).replace(/\s+/g, ' ').trim(); return
 const kes = n => 'KSh ' + Number(n).toLocaleString('en-US')
 const inArea = AREA ? ' in ' + AREA : ''
 const base = readFileSync('dist/index.html', 'utf8').replace(/<!--seo-->[\s\S]*?<!--\/seo-->/g, '')
-const DEFAULT_IMG = SITE ? `${SITE}/og-default.png` : ''
+const DEFAULT_IMG = SITE ? `${SITE}/og-card.png` : ''
 const ctx = { '@context': 'https://schema.org' }
 const biz = { '@type': ['LocalBusiness', 'ElectronicsStore'], name: NAME, ...(SITE && { url: SITE, image: DEFAULT_IMG }), ...(WA && { telephone: '+' + WA }), ...(AREA && { areaServed: AREA }), ...(SOCIAL.length && { sameAs: SOCIAL }) }
 const crumbs = items => SITE ? [{ ...ctx, '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) }] : []
 
 const pageHead = (title, desc, path, ld, o = {}) => {
-  const d = clip(desc), image = o.image || DEFAULT_IMG, m = (p, v) => `<meta property="${p}" content="${esc(v)}"/>`
+  // Each page has its own 1200x630 card in public/og; products and categories use their photo when they have one.
+  const key = path === '/' ? 'home' : path.startsWith('/services/') ? path.slice(10) : 'shop'
+  const card = SITE && !o.image ? `${SITE}/og/${key}.jpg` : ''
+  const d = clip(desc), image = o.image || card, m = (p, v) => `<meta property="${p}" content="${esc(v)}"/>`
   const tags = [
     snapScript,
     GV && `<meta name="google-site-verification" content="${esc(GV)}"/>`,
     SB && `<link rel="preconnect" href="${esc(SB)}" crossorigin/>`,
     SITE && `<link rel="canonical" href="${SITE}${path}"/>`,
     m('og:title', title), m('og:description', d), m('og:type', o.type || 'website'), SITE && m('og:url', SITE + path),
-    image && m('og:image', image), image && m('og:image:alt', o.imageAlt || NAME),
+    image && m('og:image', image), image === DEFAULT_IMG && image && m('og:image:type', 'image/png') + m('og:image:width', '1200') + m('og:image:height', '630'), image && m('og:image:alt', o.imageAlt || title),
+    card && m('og:image:width', 1200), card && m('og:image:height', 630),
     `<meta name="twitter:title" content="${esc(title)}"/>`, `<meta name="twitter:description" content="${esc(d)}"/>`, image && `<meta name="twitter:image" content="${esc(image)}"/>`,
     ...(o.meta || []),
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
@@ -114,6 +119,9 @@ for (const [cat, items] of byCat) {
       ...crumbs([['Home', '/'], ['Repair parts and tools', '/shop'], [cat, path]])],
     first ? { image: `${SB}/storage/v1/object/public/gallery/${first.image_path}`, imageAlt: cat } : {}))
 }
+
+// Used by worker/index.js to build product previews at the moment a link is shared.
+writeFileSync('worker/config.json', JSON.stringify({ url: SB, key: KEY, site: SITE }))
 
 // Unknown addresses get a real 404 (vercel.json serves this file), so Google drops them instead of indexing empty pages.
 writeFileSync('dist/404.html', base.replace(/<title>.*?<\/title>/, '<title>Page not found | Nataka Gadgets</title>').replace('</head>', '<meta name="robots" content="noindex"/></head>'))
